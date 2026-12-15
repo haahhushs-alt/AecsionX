@@ -1,0 +1,27 @@
+name: Publish AecsionX 2.2.0 beta
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/beta.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'haahhushs-alt/AecsionX' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify files and publish prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          sha256sum -c SHA256SUMS
+          if gh release view v2.2.0-beta.1 >/dev/null 2>&1; then exit 0; fi
+          gh release create v2.2.0-beta.1 --target "$GITHUB_SHA" --prerelease \
+            --title "AecsionX 2.2.0 Beta 1 · 测试版" --notes-file RELEASE.md \
+            downloads/AecsionX-2.2.0-Xcode.zip downloads/AecsionX-2.2.0-unsigned.ipa SHA256SUMS
