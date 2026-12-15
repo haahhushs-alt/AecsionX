@@ -1,0 +1,27 @@
+name: Import verified 2.2.0 sources
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/import-220.yml']
+permissions:
+  contents: write
+jobs:
+  import:
+    if: github.repository == 'haahhushs-alt/AecsionX'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unpack original source archive and verify SwiftUI tests
+        run: |
+          set -eu
+          test ! -e AecsionX
+          echo "97c3d41d7474112edebafcf54583268ce7b67bbe1ac9e58e38615fad5574aea0  downloads/AecsionX-2.2.0-Xcode.zip" | sha256sum -c -
+          unzip -q downloads/AecsionX-2.2.0-Xcode.zip
+          test -f AecsionX/AecsionX.xcodeproj/project.pbxproj
+          test "$(find AecsionX -type f | wc -l)" = 43
+          (cd AecsionX; cat demos.js swift.js tests.js | sed '$s/^exercise()/console.log(exercise())/' | node | grep -x 71)
+          git add -f AecsionX/
+          test "$(git ls-files AecsionX | wc -l)" = 43
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m '展开 AecsionX 2.2.0 测试版 Xcode 工程和第三方许可'
+          git push origin HEAD:main
