@@ -1,0 +1,89 @@
+name: RunIPA
+run-name: RunIPA · ${{ inputs.job }}
+on:
+  workflow_dispatch:
+    inputs:
+      job:
+        description: Snapshot ID
+        type: string
+        required: true
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 12
+    steps:
+      - name: Load snapshot
+        env:
+          READ_TOKEN: ${{ github.token }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re, pathlib, urllib.request, plistlib
+          event = json.load(open(os.environ['GITHUB_EVENT_PATH']))
+          job = event['inputs']['job']
+          if not re.fullmatch('[a-f0-9]{24}',job): raise ValueError('Bad build ID')
+          url = 'https://api.github.com/repos/'+os.environ['GITHUB_REPOSITORY']+'/contents/Builds/'+job+'.json?ref='+os.environ['GITHUB_SHA']
+          req = urllib.request.Request(url, headers={'Authorization':'Bearer '+os.environ['READ_TOKEN'],'Accept':'application/vnd.github.raw+json'})
+          data = json.load(urllib.request.urlopen(req,timeout=30))
+          name, bundle, kind, files = [data[k] for k in ('name','bundle','kind','files')]
+          assert re.fullmatch(r'[A-Za-z][A-Za-z0-9-]*(?:\.[A-Za-z0-9-]+){2,}',bundle) and len(bundle)<=128
+          assert kind in ['swift','html'] and 0<len(name)<=40 and 1<=len(files)<=80
+          app = pathlib.Path('Payload/RunApp.app')
+          app.mkdir(parents=True)
+          src = pathlib.Path('Sources')
+          src.mkdir()
+          info = dict(CFBundleExecutable='RunApp',CFBundleIdentifier=bundle,CFBundleName='RunApp',
+              CFBundleDisplayName=name,CFBundleShortVersionString='1.0',CFBundleVersion=os.environ['GITHUB_RUN_NUMBER'],
+              CFBundlePackageType='APPL',CFBundleInfoDictionaryVersion='6.0',LSRequiresIPhoneOS=True,
+              CFBundleSupportedPlatforms=['iPhoneOS'],UIDeviceFamily=[1,2],MinimumOSVersion='16.0',
+              UILaunchScreen={},UIRequiresFullScreen=True,
+              UISupportedInterfaceOrientations=['UIInterfaceOrientationPortrait','UIInterfaceOrientationLandscapeLeft','UIInterfaceOrientationLandscapeRight'])
+          with (app/'Info.plist').open('wb') as f: plistlib.dump(info,f)
+          for file,text in files.items():
+              assert re.fullmatch(r'[a-zA-Z0-9_][a-zA-Z0-9_-]{0,70}\.(swift|html|css|js)',file)
+              assert (kind=='swift') == file.endswith('.swift')
+              ((src if kind=='swift' else app)/file).write_text(text,encoding='utf-8')
+          if kind=='html':
+              assert (app/'index.html').is_file()
+              (src/'WebApp.swift').write_text("""import SwiftUI
+          import WebKit
+          struct LocalPage: UIViewRepresentable {
+              func makeUIView(context: Context) -> WKWebView {
+                  let config = WKWebViewConfiguration()
+                  config.allowsInlineMediaPlayback = true
+                  let view = WKWebView(frame: .zero, configuration: config)
+                  let file = Bundle.main.url(forResource: "index", withExtension: "html")!
+                  view.loadFileURL(file, allowingReadAccessTo: file.deletingLastPathComponent())
+                  return view
+              }
+              func updateUIView(_ view: WKWebView, context: Context) {}
+          }
+          @main struct RunApp: App {
+              var body: some Scene { WindowGroup { LocalPage() } }
+          }
+          """,encoding='utf-8')
+          PY
+      - name: Compile with Xcode
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          sdk="$(xcrun --sdk iphoneos --show-sdk-path)"
+          xcrun --sdk iphoneos swiftc -swift-version 5 -parse-as-library -O -target arm64-apple-ios16.0 \
+            -sdk "$sdk" Sources/*.swift -o Payload/RunApp.app/RunApp
+      - name: Package unsigned IPA
+        run: |
+          set -euo pipefail
+          app=Payload/RunApp.app
+          if codesign -d "$app/RunApp" 2>/dev/null; then codesign --remove-signature "$app/RunApp"; fi
+          plutil -lint "$app/Info.plist"
+          test -x "$app/RunApp"
+          zip -qry RunApp-unsigned.ipa Payload
+          unzip -tq RunApp-unsigned.ipa
+      - uses: actions/upload-artifact@v7
+        with:
+          name: RunIPA-${{ github.run_number }}
+          path: RunApp-unsigned.ipa
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3

@@ -1,0 +1,59 @@
+name: Build AecsionX editor
+run-name: "AecsionX · ${{ inputs.job || 'Xcode' }}"
+on:
+  workflow_dispatch:
+    inputs:
+      job:
+        description: Leave blank for a source checkout
+        required: false
+        type: string
+      digest:
+        description: Source SHA-256 for the in-app build
+        required: false
+        type: string
+permissions:
+  contents: read
+jobs:
+  editor:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and check SwiftUI renderer
+        env:
+          AX_JOB: ${{ inputs.job }}
+          AX_SHA: ${{ inputs.digest }}
+          RUNIPA_CLIENT_ID: ${{ vars.RUNIPA_CLIENT_ID }}
+        run: |
+          set -euo pipefail
+          if [[ -n "$AX_JOB" ]]; then
+            [[ "$AX_JOB" =~ ^[a-f0-9]{24}$ && "$AX_SHA" =~ ^[a-f0-9]{64}$ ]]
+            archive="Editor/$AX_JOB.zip"
+            echo "$AX_SHA  $archive" | shasum -a 256 -c -
+            dir=$(mktemp -d)
+            unzip -q "$archive" -d "$dir"
+            cd "$dir"
+          elif [[ -d AecsionX/AecsionX.xcodeproj ]]; then
+            cd AecsionX
+          fi
+          python3 assemble.py
+          xcodebuild -project AecsionX.xcodeproj -target AecsionX -configuration Release -sdk iphoneos \
+            CONFIGURATION_BUILD_DIR="$PWD/out" CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+          mkdir -p Payload
+          cp -R out/AecsionX.app Payload/
+          bin="Payload/AecsionX.app/AecsionX"
+          test -x "$bin"
+          otool -L "$bin" > linked.txt
+          grep -q SwiftUI.framework linked.txt
+          if grep -q WebKit.framework linked.txt; then exit 1; fi
+          grep -aq AXSwiftHost "$bin"
+          if codesign -dv "$bin" 2>/dev/null; then exit 1; fi
+          zip -qry "$RUNNER_TEMP/AecsionX-2.2.0-SwiftUI-unsigned.ipa" Payload
+      - uses: actions/upload-artifact@v7
+        with:
+          name: AecsionX-SwiftUI
+          path: ${{ runner.temp }}/AecsionX-2.2.0-SwiftUI-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 3
