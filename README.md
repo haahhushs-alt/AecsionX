@@ -2,7 +2,7 @@
 
 在 iPhone 或 iPad 上编辑代码，实时预览 SwiftUI 界面，或通过 GitHub Actions 构建 IPA。支持 **iOS / iPadOS 16+**，构建号 **11**。
 
-**[下载未签名 IPA](https://github.com/haahhushs-alt/AecsionX/raw/refs/heads/main/downloads/AecsionX-2.2.0-unsigned.ipa)**　·　**[下载 Xcode 工程 ZIP](https://github.com/haahhushs-alt/AecsionX/raw/refs/heads/main/downloads/AecsionX-2.2.0-Xcode.zip)**　·　[SHA-256 校验](SHA256SUMS)
+[测试版发布页](https://github.com/haahhushs-alt/AecsionX/releases/tag/v2.2.0-beta.1)　·　**[下载未签名 IPA](https://github.com/haahhushs-alt/AecsionX/releases/download/v2.2.0-beta.1/AecsionX-2.2.0-unsigned.ipa)**　·　**[下载 Xcode 工程 ZIP](https://github.com/haahhushs-alt/AecsionX/releases/download/v2.2.0-beta.1/AecsionX-2.2.0-Xcode.zip)**　·　[SHA-256 校验](SHA256SUMS)
 
 > 这是用于测试的 ARM64 交叉编译版本，尚未完成真机或 Xcode 验证。IPA 需要自行签名。旧用户请先备份项目，避免卸载导致数据丢失。
 
@@ -13,7 +13,7 @@
 3. 点项目名 → 新建项目 → SwiftUI，试试待办列表和个人资料。点「＋」添加文件。
 4. 点「… → 设置」调整主题、字号和行号。外接键盘可用 ⌘R 运行、⌘F 查找、⌘1 切换文件栏。
 
-完整使用指南和第三方许可见 Xcode 压缩包内的 README.md 和 NOTICE.txt。
+**[浏览源码](AecsionX/)　·　[完整使用指南](AecsionX/README.md)　·　[第三方组件与许可](AecsionX/NOTICE.txt)**
 
 SwiftUI 预览在本机解释部分语法。随附 IPA 使用 UIKit 渲染，Apple SDK 工程还包含 SwiftUI 渲染器。Python、C、C++、JavaScript、TypeScript、Lua 和 SQL 可在本机运行当前文件，标准库支持有限。HTML 项目可编辑、导出或云端构建。
 
